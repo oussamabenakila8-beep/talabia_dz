@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Admin</title></head>
+<body style="font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;padding:16px">
+  <div id="loginBox"><input id="e" placeholder="Email" /><input id="p" type="password" placeholder="Pass" /><button onclick="go()">Admin Login</button></div>
+  <div id="panel" style="display:none"><h3>Topups</h3><div id="topups"></div><h3>Ledger</h3><div id="ledger"></div></div>
+  <script type="module">
+    import { supabase, escapeHtml } from './config.js';
+    window.go = async () => {
+      const {data,error}=await supabase.auth.signInWithPassword({email:e.value.trim(),password:p.value});
+      if(error) return alert(error.message);
+      const {data:pr}=await supabase.from('profiles').select('role').eq('id',data.user.id).single();
+      if(pr?.role!=='admin'){ await supabase.auth.signOut(); return alert('Denied'); }
+      loginBox.style.display='none'; panel.style.display='block'; load();
+    };
+    async function load(){
+      const {data:rows}=await supabase.from('wallet_topups').select('id,amount_dzd,reference_code,receipt_path').eq('status','pending');
+      const cards=await Promise.all((rows||[]).map(async r=>{
+        const {data:s}=await supabase.storage.from('wallet-receipts').createSignedUrl(r.receipt_path,300);
+        return `<div style="background:#1e293b;padding:10px;margin:8px 0;border-radius:8px"><b>${r.amount_dzd} DZD</b> • ${escapeHtml(r.reference_code)}
+          ${s?.signedUrl?`• <a href="${s.signedUrl}" target="_blank" style="color:#14b8a6">Receipt</a>`:''}<br>
+          <button onclick="act('${r.id}','approved')">Approve Balance</button> <button onclick="act('${r.id}','rejected')">Reject</button></div>`;
+      }));
+      topups.innerHTML = cards.join('') || 'None';
+      const {data:led}=await supabase.from('audit_ledger').select('action,amount_dzd,created_at').order('created_at',{ascending:false}).limit(20);
+      ledger.innerHTML = (led||[]).map(x=>`<div>${escapeHtml(x.action)} — ${x.amount_dzd||0} DZD</div>`).join('');
+    }
+    window.act = async (id,d)=>{ const r=d==='rejected'?prompt('Reason:'):null; await supabase.rpc('review_wallet_topup',{p_topup_id:id,p_decision:d,p_reason:r}); load(); };
+  </script>
+</body>
+</html>
