@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Staff KYC</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f1f5f9;padding:16px">
+  <div id="loginBox"><input id="e" placeholder="Email" /><input id="p" type="password" placeholder="Pass" /><button onclick="go()">Login</button></div>
+  <div id="list"></div>
+  <script type="module">
+    import { supabase, escapeHtml } from './config.js';
+    window.go = async () => {
+      const { error } = await supabase.auth.signInWithPassword({ email:e.value.trim(), password:p.value });
+      if (error) return alert(error.message);
+      loginBox.style.display='none'; load();
+    };
+    async function sign(path){ if(!path) return ''; const {data}=await supabase.storage.from('courier-kyc').createSignedUrl(path,300); return data?.signedUrl||''; }
+    async function load(){
+      const {data:rows}=await supabase.from('profiles').select('id,full_name,national_id_number,id_doc_path,license_doc_path,grey_card_path,vehicle_photo_path').eq('role','courier').eq('kyc_status','pending');
+      const cards = await Promise.all((rows||[]).map(async r=>{
+        const u=await Promise.all([sign(r.id_doc_path),sign(r.license_doc_path),sign(r.grey_card_path),sign(r.vehicle_photo_path)]);
+        return `<div style="background:#fff;padding:12px;margin:10px 0;border-radius:10px"><b>${escapeHtml(r.full_name)}</b> (${escapeHtml(r.national_id_number)})<br>
+          ${u.filter(Boolean).map(x=>`<a href="${x}" target="_blank"><img src="${x}" width="120" height="85" style="object-fit:cover;margin:6px 4px 0 0"/></a>`).join('')}<br>
+          <button onclick="dec('${r.id}','approved')">Approve</button> <button onclick="dec('${r.id}','rejected')">Reject</button></div>`;
+      }));
+      list.innerHTML = cards.join('') || 'Empty';
+    }
+    window.dec = async (id,d)=>{ const r=d==='rejected'?prompt('Reason:'):null; await supabase.rpc('review_courier_kyc',{p_courier_id:id,p_decision:d,p_reason:r}); load(); };
+  </script>
+</body>
+</html>
