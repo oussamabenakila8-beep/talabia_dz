@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>طلبية DZ — المستخدم</title>
+  <style>
+    body{margin:0;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a}
+    .wrap{max-width:720px;margin:24px auto;padding:0 14px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px}
+    .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px}
+    button{margin-top:12px;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
+    #mapFrame{width:100%;height:300px;border:0;border-radius:12px;margin-top:14px;display:none}
+    @media(max-width:640px){.g2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <form class="card" onsubmit="saveCustomer(event)">
+      <h2 id="h" style="margin:0 0 12px">تسجيل مستخدم</h2>
+      <div class="g2">
+        <input id="email" type="email" required placeholder="Email" />
+        <input id="password" type="password" required placeholder="Password" />
+        <input id="firstName" required placeholder="الاسم / Prénom / First name" />
+        <input id="lastName" required placeholder="اللقب / Nom / Last name" />
+        <select id="wilaya"></select>
+        <input id="commune" required placeholder="البلدية / Commune" />
+      </div>
+      <button type="submit" id="btn">حفظ وتحديد موقعي</button>
+      <div id="msg" style="margin-top:10px;color:#0f766e;font-size:14px"></div>
+      <iframe id="mapFrame" loading="lazy"></iframe>
+    </form>
+  </main>
+  <script type="module">
+    import { supabase, escapeHtml, getLang } from './config.js';
+    const lang = getLang();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    const { data: wilayas } = await supabase.from('wilayas').select('code,name_ar,name_fr').eq('is_active',true).order('code');
+    wilaya.innerHTML = (wilayas||[]).map(w=>`<option value="${w.code}">${w.code} - ${escapeHtml(lang==='fr'?w.name_fr:w.name_ar)}</option>`).join('');
+    window.saveCustomer = async (e) => {
+      e.preventDefault();
+      msg.textContent = '...';
+      const { data: auth, error } = await supabase.auth.signUp({ email: email.value.trim(), password: password.value });
+      if (error) return (msg.textContent = error.message);
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        mapFrame.src = `https://www.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+        mapFrame.style.display = 'block';
+        if (auth.user?.id) {
+          await supabase.from('profiles').upsert({
+            id: auth.user.id, role:'customer', full_name:`${firstName.value.trim()} ${lastName.value.trim()}`,
+            last_name:lastName.value.trim(), wilaya_code:Number(wilaya.value), commune_name:commune.value.trim(), gps_lat:lat, gps_lng:lng
+          });
+        }
+        msg.textContent = 'OK';
+      }, () => { msg.textContent = 'GPS denied'; });
+    };
+  </script>
+</body>
+</html>
