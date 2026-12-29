@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>طلبية DZ — الموصّل</title>
+  <style>
+    body{margin:0;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a}
+    .wrap{max-width:760px;margin:24px auto;padding:0 14px;display:grid;gap:14px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px}
+    .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;font-size:13px}
+    input{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:10px;margin-top:4px}
+    button{margin-top:12px;background:#0369a1;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+    @media(max-width:640px){.g2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <form class="card" onsubmit="sendKyc(event)">
+      <h2 style="margin:0 0 10px">تسجيل موصل (KYC)</h2>
+      <div class="g2">
+        <label>Email <input id="email" type="email" required /></label>
+        <label>Password <input id="password" type="password" required /></label>
+        <label>الاسم <input id="firstName" required /></label>
+        <label>اللقب <input id="lastName" required /></label>
+        <label>تاريخ الميلاد <input id="dob" type="date" required /></label>
+        <label>رقم الهوية <input id="nin" required /></label>
+        <label>الهوية <input id="fId" type="file" accept="image/*" required /></label>
+        <label>رخصة السياقة <input id="fLic" type="file" accept="image/*" required /></label>
+        <label>البطاقة الرمادية <input id="fGrey" type="file" accept="image/*" required /></label>
+        <label>صور الدراجة/المركبة <input id="fBike" type="file" accept="image/*" required /></label>
+      </div>
+      <button type="submit">إرسال للمراجعة</button>
+      <div id="kycMsg" style="margin-top:8px;color:#0369a1;font-size:13px"></div>
+    </form>
+    <form class="card" onsubmit="sendTopup(event)">
+      <h3 style="margin:0 0 8px">شحن البطاقة الذهبية (10% توصيل، أدنى 50 دج)</h3>
+      <div class="g2">
+        <label>المبلغ (دج) <input id="amt" type="number" min="50" required /></label>
+        <label>رقم العملية <input id="refCode" required /></label>
+        <label>الوصل <input id="fRec" type="file" accept="image/*" required /></label>
+      </div>
+      <button type="submit">إرسال الوصل للأدمن</button>
+      <div id="topMsg" style="margin-top:8px;color:#0f766e;font-size:13px"></div>
+    </form>
+  </main>
+  <script type="module">
+    import { supabase, getLang } from './config.js';
+    const lang = getLang();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    async function up(bucket, uid, tag, file) {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `${uid}/${tag}_${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from(bucket).upload(path, file);
+      if (error) throw error;
+      return path;
+    }
+    window.sendKyc = async (e) => {
+      e.preventDefault();
+      let { data: u } = await supabase.auth.getUser();
+      if (!u?.user) {
+        const res = await supabase.auth.signUp({ email: email.value.trim(), password: password.value });
+        if (res.error) return (kycMsg.textContent = res.error.message);
+        u = res.data;
+      }
+      if (!u?.user?.id) return (kycMsg.textContent = 'Check email confirmation.');
+      const idPath = await up('courier-kyc', u.user.id, 'id', fId.files[0]);
+      const licPath = await up('courier-kyc', u.user.id, 'lic', fLic.files[0]);
+      const greyPath = await up('courier-kyc', u.user.id, 'grey', fGrey.files[0]);
+      const bikePath = await up('courier-kyc', u.user.id, 'bike', fBike.files[0]);
+      const { error } = await supabase.from('profiles').upsert({
+        id: u.user.id, role:'courier', full_name:`${firstName.value.trim()} ${lastName.value.trim()}`,
+        last_name:lastName.value.trim(), birth_date:dob.value, national_id_number:nin.value.trim(),
+        id_doc_path:idPath, license_doc_path:licPath, grey_card_path:greyPath, vehicle_photo_path:bikePath,
+        kyc_status:'pending', is_verified:false
+      });
+      kycMsg.textContent = error ? error.message : 'OK';
+    };
+    window.sendTopup = async (e) => {
+      e.preventDefault();
+      const { data: u } = await supabase.auth.getUser();
+      if (!u?.user) return (topMsg.textContent = 'Login first.');
+      const recPath = await up('wallet-receipts', u.user.id, 'topup', fRec.files[0]);
+      const { error } = await supabase.from('wallet_topups').insert({
+        owner_id:u.user.id, amount_dzd:Number(amt.value), reference_code:refCode.value.trim(), receipt_path:recPath
+      });
+      topMsg.textContent = error ? error.message : 'OK';
+    };
+  </script>
+</body>
+</html>
