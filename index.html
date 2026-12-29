@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>طلبية DZ</title>
+  <style>
+    body{margin:0;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:grid;place-items:center;min-height:100vh;padding:16px}
+    .card{width:100%;max-width:440px;background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:22px}
+    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+    .langs button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 9px;font-weight:700;cursor:pointer}
+    .langs button.on{background:#0f172a;color:#fff}
+    a{display:block;text-align:center;text-decoration:none;color:#fff;padding:14px;border-radius:12px;font-weight:800;margin-top:10px}
+    .u{background:#0f766e}.m{background:#0369a1}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="top"><b id="brand" style="color:#0f766e;font-size:20px">طلبية DZ</b>
+      <div class="langs">
+        <button data-l="ar" onclick="setL('ar')">AR</button>
+        <button data-l="fr" onclick="setL('fr')">FR</button>
+        <button data-l="en" onclick="setL('en')">EN</button>
+      </div>
+    </div>
+    <h2 id="title" style="margin:0 0 6px">اختر نوع التسجيل</h2>
+    <p id="sub" style="margin:0 0 12px;color:#64748b;font-size:14px">الجزائر • وهران • عنابة • سطيف</p>
+    <a id="uLink" class="u" href="./customer.html?lang=ar">تسجيل كمستخدم</a>
+    <a id="mLink" class="m" href="./courier.html?lang=ar">تسجيل كموصل</a>
+  </main>
+  <script>
+    const T = {
+      ar:{dir:'rtl',b:'طلبية DZ',t:'اختر نوع التسجيل',s:'الجزائر • وهران • عنابة • سطيف',u:'تسجيل كمستخدم',m:'تسجيل كموصل'},
+      fr:{dir:'ltr',b:'Talbia DZ',t:'Choisissez votre inscription',s:'Alger • Oran • Annaba • Sétif',u:'Inscription Utilisateur',m:'Inscription Livreur'},
+      en:{dir:'ltr',b:'Talbia DZ',t:'Choose sign up',s:'Algiers • Oran • Annaba • Sétif',u:'Sign up as User',m:'Sign up as Courier'}
+    };
+    function setL(l){
+      const d=T[l]||T.ar; document.documentElement.lang=l; document.documentElement.dir=d.dir;
+      localStorage.setItem('talbia_lang',l); brand.textContent=d.b; title.textContent=d.t; sub.textContent=d.s;
+      uLink.textContent=d.u; mLink.textContent=d.m; uLink.href=`./customer.html?lang=${l}`; mLink.href=`./courier.html?lang=${l}`;
+      document.querySelectorAll('.langs button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+    }
+    setL(new URLSearchParams(location.search).get('lang')||localStorage.getItem('talbia_lang')||'ar');
+  </script>
+</body>
+</html>
